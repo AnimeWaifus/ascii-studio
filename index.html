@@ -1,8 +1,4 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <style>body{margin:0}[hidden]{display:none!important}</style>
 <title>ASCII VFX Studio</title>
 <meta name="claude:search" content="Turn a video, GIF, photo or song into animated ASCII art with visual effects. Pick a look such as neon edges, matrix rain, glitch or thermal, then record a clip or save a frame. A dark video-effects tool and ASCII music visualizer.">
@@ -10,6 +6,7 @@
 <style>
 /* layout: screen on top, transport under it, effect chips, then sliders */
 :root{--bg:#050805;--panel:#0a100a;--line:#2f4d22;--fg:#d8ffb0;--dim:#86ab62;--accent:#ffb224;--hot:#ff5036;--mono:ui-monospace,'Cascadia Mono','Roboto Mono',Menlo,Consolas,monospace;color-scheme:dark}
+:root{background:var(--bg)}
 body{background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
 main{max-width:900px;margin:0 auto;padding-block:16px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:14px}
 h1{font:700 22px ui-monospace,Menlo,Consolas,monospace;margin:0;letter-spacing:.04em}
@@ -52,12 +49,10 @@ button[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(
 .panel>summary{text-transform:uppercase;letter-spacing:.06em;font-size:13px}
 input[type=range],input[type=checkbox]{accent-color:var(--accent)}
 </style>
-</head>
-<body>
 <main>
 <h1><b>&gt;</b> ASCII VFX Studio<b>_</b></h1>
 <div class="screen"><canvas id="out" role="img" aria-label="ASCII preview"></canvas></div>
-<div class="row"><button id="hud" aria-pressed="true">Monitor layout</button><button id="next">Next line</button><label class="file">Add word pictures<input type="file" id="pics" accept="image/*" multiple></label></div>
+<div class="row"><button id="hud" aria-pressed="true">Monitor layout</button><button id="capBtn" aria-pressed="false" hidden>Show words</button><button id="next">Next line</button><label class="file">Add word pictures<input type="file" id="pics" accept="image/*" multiple></label></div>
 <details class="panel" id="maker" open hidden><summary>Describe a picture</summary>
 <div class="controls">
   <label class="wide">What should it draw?<input type="text" id="desc" maxlength="200" placeholder="an open hand reaching up"></label>
@@ -107,7 +102,8 @@ input[type=range],input[type=checkbox]{accent-color:var(--accent)}
 <div class="controls">
   <label>Screen title<input type="text" id="title" value="NIGHT SIGNAL" maxlength="28"></label>
   <label>Song tempo (BPM)<input type="text" id="bpm" value="120" inputmode="decimal"></label>
-  <label class="wide">Your words, one line each. Start a line with a time like 0:12 to sync it, or 0:12-0:18 to also set when it disappears. Lines without times take turns while Loop lyrics is on.<textarea id="words" rows="5">the screen wakes up
+  <div class="row wide"><label class="file">Import LRC lyrics<input type="file" id="lrc"></label></div>
+  <label class="wide">Your words, one line each. Start a line with a time in brackets like [0:12] to sync it, or [0:12-0:18] to also set when it disappears. Lines without times take turns while Loop lyrics is on.<textarea id="words" rows="5">the screen wakes up
 reading every sound
 turning light to letters
 type your own words here</textarea></label>
@@ -182,7 +178,7 @@ let fx='Line art',mode='demo',img=null,playing=!matchMedia('(prefers-reduced-mot
 const art=document.createElement('canvas'),ax=art.getContext('2d');
 const fall=document.createElement('canvas');fall.width=360;fall.height=190;const fx2=fall.getContext('2d');
 let hud=true,idx=-1,shown='',typed=0,lines_=[],timed=false;
-function parse(){lines_=$('words').value.split('\n').map(l=>{const m=l.match(/^\s*(\d+):(\d\d(?:\.\d+)?)(?:\s*-\s*(\d+):(\d\d(?:\.\d+)?))?\s+(.*)$/);return m?{at:+m[1]*60+ +m[2],end:m[3]?+m[3]*60+ +m[4]:null,s:m[5]}:{at:null,s:l.trim()}}).filter(l=>l.s);
+function parse(){lines_=$('words').value.split('\n').map(l=>{const m=l.match(/^\s*\[(\d+):(\d\d(?:\.\d+)?)(?:\s*-\s*(\d+):(\d\d(?:\.\d+)?))?\]\s*(.*)$/);return m?{at:+m[1]*60+ +m[2],end:m[3]?+m[3]*60+ +m[4]:null,s:m[5]}:{at:null,s:l.trim()}}).filter(l=>l.s);
   let view='monitor',tint='plain';lines_.forEach(l=>{l.s=l.s.replace(/\[(full|monitor|green|red|blue|plain)\]/gi,(x,c)=>{c=c.toLowerCase();if(c==='full'||c==='monitor')view=c;else tint=c;return''}).trim();l.view=view;l.tint=tint});timed=lines_.some(l=>l.at!==null);nextBtn();fillPick()}
 let loop=true,section=false;
 const stamp=v=>{const m=Math.floor(v/60);return m+':'+(v-m*60).toFixed(1).padStart(4,'0')};
@@ -209,6 +205,39 @@ $('pick').onchange=()=>{const v=$('pick').value;if(v==='')return;const[a,b]=rang
   if(!timed&&!loop){say('Showing line '+(+v+1)+'.');return}
   $('from').value=stamp(a);$('to').value=stamp(b);setSection(true);say('Repeating line '+(+v+1)+'. Turn off Play section to go back.')};
 parse();
+// turn .lrc text into the timed lines the words box understands
+function readLrc(src){
+  const rows=[];let title='',offset=0;
+  for(const raw of src.replace(/^\uFEFF/,'').split(/\r\n?|\n/)){
+    let s=raw.trim(),m;const times=[];
+    if(m=s.match(/^\[ti:(.*)\]$/i)){title=m[1].trim();continue}
+    if(m=s.match(/^\[offset:\s*([+-]?\d+)\s*\]$/i)){offset=+m[1]/1000;continue}
+    while(m=s.match(/^\[(\d+):(\d{1,2}(?:[.:]\d+)?)\]\s*/)){times.push(+m[1]*60+ +m[2].replace(':','.'));s=s.slice(m[0].length)}
+    s=s.replace(/<\d+:\d+(?:[.:]\d+)?>/g,'').replace(/\s+/g,' ').trim();
+    for(const at of times)rows.push({at,s});
+  }
+  rows.forEach(r=>r.at=Math.max(0,r.at-offset));rows.sort((a,b)=>a.at-b.at);
+  const fmt=v=>{const c=Math.round(v*100);return Math.floor(c/6000)+':'+(c%6000/100).toFixed(2).padStart(5,'0')};
+  const lines=[];
+  rows.forEach((r,i)=>{if(!r.s)return;const next=rows[i+1];
+    // a blank timed line in the file means the words disappear there
+    lines.push('['+fmt(r.at)+(next&&!next.s&&next.at>r.at?'-'+fmt(next.at):'')+'] '+r.s)});
+  return{title,lines};
+}
+$('lrc').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    const b=new Uint8Array(await f.arrayBuffer());
+    const enc=b[0]===255&&b[1]===254?'utf-16le':b[0]===254&&b[1]===255?'utf-16be':'utf-8';
+    const{title,lines}=readLrc(new TextDecoder(enc).decode(b));
+    if(!lines.length){say('No timed lyrics found in '+f.name+'.');return}
+    $('words').value=lines.join('\n');if(title)$('title').value=title.slice(0,28);
+    // looping would restart the words before the song ends
+    loop=false;$('loop').setAttribute('aria-pressed',false);
+    setSection(false);parse();idx=-1;shown='';jump(0);
+    say('Imported '+lines.length+' timed lines from '+f.name+'.');
+  }catch(err){say('Could not read '+f.name+'.')}
+};
 const pics=[];let pinned=null;
 const addPic=(file,data)=>{pics.push({file,word:file.replace(/\.[^.]+$/,'').toLowerCase(),data,open:true});$('loadedBox').open=true;listFiles();say(pics.length+' word picture(s) ready.')};
 let mainName='',gen=0;
@@ -242,7 +271,9 @@ $('pics').onchange=e=>{for(const f of e.target.files){
   const i=new Image(),u=URL.createObjectURL(f);i.onload=()=>{addPic(f.name,i)};i.onerror=()=>say('Could not open '+f.name);i.src=u}e.target.value=''};
 const picFor=()=>{const l=lines_[lineIndex()];if(!l||!hud)return null;const w=l.s.toLowerCase().match(/[\p{L}\p{N}_'-]+/gu)||[];const stem=x=>x.replace(/(?:'s|s)$/,'');for(let i=w.length-1;i>=0;i--)for(const pic of pics)if(pic.word&&stem(pic.word)===stem(w[i]))return pic.data;return null};
 $('next').onclick=()=>{idx=(idx+1)%Math.max(1,lines_.length)};
-$('hud').onclick=()=>{if(recorder&&recorder.state==='recording')return;hud=!hud;$('hud').setAttribute('aria-pressed',hud)};
+$('hud').onclick=()=>{if(recorder&&recorder.state==='recording')return;hud=!hud;$('hud').setAttribute('aria-pressed',hud);$('capBtn').hidden=hud};
+let caption=false;
+$('capBtn').onclick=()=>{caption=!caption;$('capBtn').setAttribute('aria-pressed',caption)};
 const clock=()=>(mode==='video'||mode==='audio')?vid.currentTime:t;
 function lineIndex(){
   if(!lines_.length)return -1;
@@ -312,7 +343,14 @@ function compose(recording,dt){
   const W=hud?1280:art.width,H=hud?720:art.height;
   if(!recording&&(out.width!==W||out.height!==H)){out.width=W;out.height=H}
   ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,out.width,out.height);
-  if(!hud){fit(art,0,0,out.width,out.height);return}
+  if(!hud){fit(art,0,0,out.width,out.height);
+    // videos, photos and the demo get the line as a caption; songs already draw the word in the picture
+    const l=lines_[lineIndex()];if(!caption||mode==='audio'||!l||!l.s)return;
+    const size=Math.max(14,Math.round(Math.min(out.width/18,out.height/10))),pad=size*.4,max=out.width-pad*4;
+    ctx.font=`bold ${size}px ui-monospace,Menlo,Consolas,monospace`;ctx.textAlign='center';ctx.textBaseline='middle';
+    const w=Math.min(max,ctx.measureText(l.s).width),y=out.height-size*1.4;
+    ctx.fillStyle='rgba(0,0,0,.75)';ctx.fillRect((out.width-w)/2-pad,y-size*.8,w+pad*2,size*1.6);
+    ctx.fillStyle='#f4ffe0';ctx.fillText(l.s,out.width/2,y,max);ctx.textAlign='start';return}
   const ICE='#d8ff9a',PINK='#ffb224',DIM='#55743a',time=clock();
   const bpm=Math.min(300,Math.max(40,parseFloat($('bpm').value)||120)),beat=time*bpm/60,hit=Math.pow(1-(beat%1),3);
   const txt=(s,x,y,size,col,max)=>{ctx.font=`bold ${size}px ui-monospace,Menlo,Consolas,monospace`;ctx.fillStyle=col;ctx.fillText(s,x,y,max)};
@@ -352,6 +390,19 @@ function compose(recording,dt){
   finish();
 }
 
+// which word of the current line to draw big: the words take turns across the line's time
+let manualIdx=-1,manualAt=0;
+function wordNow(){
+  const i=lineIndex(),l=lines_[i];if(!l||!l.s)return'';
+  const words=l.s.split(/\s+/),n=words.length;let c=clock(),a,b;
+  if(timed){[a,b]=range(i);if(loop&&!section)c%=Math.max(...lines_.map((x,j)=>x.at===null?0:range(j)[1]))}
+  else if(loop){a=Math.floor(c/step())*step();b=a+step()}
+  else{if(i!==manualIdx||c<manualAt){manualIdx=i;manualAt=c}a=manualAt;b=a+n*.5}
+  // cap the pace so a long gap after a line does not drag its words out
+  const span=Math.max(.1,Math.min(b-a,n*.7));
+  return words[Math.max(0,Math.min(n-1,Math.floor((c-a)/span*n)))];
+}
+
 function frame(now){
   requestAnimationFrame(frame);
   if(now-last<32)return;
@@ -364,12 +415,15 @@ function frame(now){
   let src=demo;
   if(mode==='video'){if(vid.readyState<2)return;src=vid}
   else if(mode==='image')src=img;
+  else if(mode==='audio'){dctx.fillStyle='#000';dctx.fillRect(0,0,320,240)}
   else drawDemo();
-  if(mode==='audio'&&hud){const l=lines_[lineIndex()];if(l){const w=l.s.split(/\s+/).pop().toUpperCase(),g=dctx;
+  const bigWord=()=>{const w=wordNow().toUpperCase(),g=dctx;if(!w)return;
     g.fillStyle='rgba(0,0,0,.55)';g.fillRect(0,0,320,240);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';
-    g.font=`900 ${Math.min(110,440/Math.max(1,w.length))*(1+level*.25)}px sans-serif`;g.fillText(w,160,110);g.textAlign='start'}}
+    g.font=`900 ${Math.min(110,440/Math.max(1,w.length))*(1+level*.25)}px sans-serif`;g.fillText(w,160,110);g.textAlign='start'};
+  if(mode==='audio'&&hud)bigWord();
   if(mode==='audio'&&freq){const g=dctx;g.globalAlpha=.85;
     for(let i=0;i<48;i++){const h=freq[i]/255*200*(playing?1:0);g.fillStyle=`hsl(${i*7+t*40},90%,65%)`;g.fillRect(i*6.67,240-h,5,h)}g.globalAlpha=1}
+  if(mode==='audio'&&!hud&&caption)bigWord();
 
   const wp=pics.includes(pinned)?pinned.data:picFor();if(wp)src=wp;
   if(src&&src.frames)src=frameAt(src,clock());
@@ -499,7 +553,11 @@ Otherwise reply with only the SVG.`);
     finally{$('gen').disabled=false}
   };
 })();
-(async()=>{downloads={save:async({filename,data})=>{const a=document.createElement('a'),u=URL.createObjectURL(data);a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}};$('snap').hidden=!downloads})();
+(async()=>{
+  // hosted pages block plain download links, so ask the viewer to save; a local copy of the file uses a link
+  downloads=window.claude?await window.claude.use('downloads'):{save:async({filename,data})=>{const a=document.createElement('a'),u=URL.createObjectURL(data);a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}};
+  $('snap').hidden=!downloads;if(clip)$('saveVid').hidden=!downloads;
+})();
 </script>
-</body>
-</html>
+
+</body></html>
