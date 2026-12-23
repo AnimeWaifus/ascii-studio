@@ -1,8 +1,11 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>body{margin:0}[hidden]{display:none!important}</style>
 <title>ASCII VFX Studio</title>
-<meta name="claude:search" content="Turn a video, GIF, photo or song into animated ASCII art with visual effects. Pick a look such as neon edges, matrix rain, glitch or thermal, then record a clip or save a frame. A dark video-effects tool and ASCII music visualizer.">
-<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="ASCII VFX Studio turns a video, GIF, photo or song into animated ASCII art. Pick an effect, add lyrics and word pictures, then record a clip or copy a frame as text. Retro green terminal look; an ASCII art converter and lyric video maker.">
 <style>
 /* layout: screen on top, transport under it, effect chips, then sliders */
 :root{--bg:#050805;--panel:#0a100a;--line:#2f4d22;--fg:#d8ffb0;--dim:#86ab62;--accent:#ffb224;--hot:#ff5036;--mono:ui-monospace,'Cascadia Mono','Roboto Mono',Menlo,Consolas,monospace;color-scheme:dark}
@@ -49,31 +52,37 @@ button[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(
 .panel>summary{text-transform:uppercase;letter-spacing:.06em;font-size:13px}
 input[type=range],input[type=checkbox]{accent-color:var(--accent)}
 </style>
+</head>
+<body>
 <main>
 <h1><b>&gt;</b> ASCII VFX Studio<b>_</b></h1>
 <div class="screen"><canvas id="out" role="img" aria-label="ASCII preview"></canvas></div>
-<div class="row"><button id="hud" aria-pressed="true">Monitor layout</button><button id="capBtn" aria-pressed="false" hidden>Show words</button><button id="next">Next line</button><label class="file">Add word pictures<input type="file" id="pics" accept="image/*" multiple></label></div>
-<details class="panel" id="maker" open hidden><summary>Describe a picture</summary>
-<div class="controls">
-  <label class="wide">What should it draw?<input type="text" id="desc" maxlength="200" placeholder="an open hand reaching up"></label>
-  <div class="row wide"><button id="gen">Generate art</button></div>
-  <p class="wide hint" id="genMsg" aria-live="polite">Claude draws it and the studio turns it into ASCII. This uses your Claude usage limits.</p>
-</div>
-</details>
+<div class="row"><button id="hud" aria-pressed="true">Monitor layout</button><button id="vis" aria-pressed="true">Visualizer</button><button id="capBtn" aria-pressed="false" hidden>Show words</button><button id="next">Next line</button><label class="file">Add word pictures<input type="file" id="pics" accept="image/*" multiple></label></div>
 <details class="panel" id="loadedBox" open hidden><summary id="count">Loaded files</summary><div id="loaded"></div></details>
 <p id="msg" aria-live="polite">Showing a built-in demo. Load a video or GIF to turn it into ASCII.</p>
 <div class="row">
   <label class="file">Load video, GIF, photo or song<input type="file" id="file" accept="video/*,image/*,audio/*"></label>
   <button id="play">Pause</button>
   <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position" hidden>
+  <span id="tc" style="font-variant-numeric:tabular-nums;white-space:nowrap" hidden></span>
 </div>
 <div class="row" id="fx" role="group" aria-label="Effect"></div>
+<label>Rising bars (songs): <span id="barsOut">off</span><input type="range" id="bars" min="0" max="100" value="0"></label>
 <div class="row">
   <button id="rec">Record clip</button>
   <button id="saveVid" hidden>Save clip</button>
   <button id="snap" hidden>Save frame</button>
   <button id="copy">Copy as text</button>
 </div>
+<details class="panel" open><summary>Presets</summary>
+<div class="controls">
+  <label class="wide">Preset name<input type="text" id="pname" maxlength="40" placeholder="My look"></label>
+  <label class="wide"><span><input type="checkbox" id="pwords"> Include title and lyrics</span></label>
+  <div class="row wide"><button id="psave">Save preset</button></div>
+  <label class="wide">Saved presets<select id="plist"></select></label>
+  <div class="row wide"><button id="pload">Load</button><button id="pdel">Delete</button><button id="pexp" hidden>Export file</button><label class="file">Import file<input type="file" id="pimp" accept=".json,application/json"></label></div>
+</div>
+</details>
 <details class="panel"><summary>Picture settings</summary>
 <div class="controls">
   <label>Detail (characters across)<input type="range" id="cols" min="40" max="200" value="90"></label>
@@ -102,13 +111,29 @@ input[type=range],input[type=checkbox]{accent-color:var(--accent)}
 <div class="controls">
   <label>Screen title<input type="text" id="title" value="NIGHT SIGNAL" maxlength="28"></label>
   <label>Song tempo (BPM)<input type="text" id="bpm" value="120" inputmode="decimal"></label>
+  <label class="wide">Word timing: <span id="leadOut">no shift</span><input type="range" id="lead" min="-5" max="5" step="0.05" value="0"></label>
+  <div class="row wide"><button id="tap">Tap as a line starts</button></div>
+  <p class="wide hint">If the words trail the singing, slide right to show them earlier. Slide left if they arrive too soon.</p>
   <div class="row wide"><label class="file">Import LRC lyrics<input type="file" id="lrc"></label></div>
   <label class="wide">Your words, one line each. Start a line with a time in brackets like [0:12] to sync it, or [0:12-0:18] to also set when it disappears. Lines without times take turns while Loop lyrics is on.<textarea id="words" rows="5">the screen wakes up
 reading every sound
 turning light to letters
 type your own words here</textarea></label>
-  <p class="wide hint">Cues you can type in a line: <code>[full]</code> or <code>[monitor]</code> changes the view. <code>[green]</code> <code>[red]</code> <code>[blue]</code> or <code>[plain]</code> changes the color. A cue lasts until the next one. A picture named hands.png appears when a line says hands.</p>
+  <p class="wide hint">See the Cue guide for colors, views and glitches.</p>
 </div>
+</details>
+<details class="panel"><summary>Cue guide</summary>
+<div class="controls"><div class="wide hint">
+<p><b>Times:</b> [0:12] starts a line. [0:12-0:18] also ends it.</p>
+<p><b>Views:</b> [full] or [monitor].</p>
+<p><b>Colors:</b> red, orange, amber, gold, yellow, lime, green, teal, cyan, blue, indigo, purple, magenta, pink, white. Type one in brackets, like [cyan].</p>
+<p><b>Any color:</b> a hex code, like [#ff8800].</p>
+<p><b>Blends:</b> join colors with dashes, like [red-yellow] or [blue-purple-pink]. [rainbow] keeps moving.</p>
+<p><b>Back to normal:</b> [plain]. Colors and views last until you change them.</p>
+<p><b>Glitch:</b> type [glitch] after a word to glitch once when that word finishes. Example: the signal [glitch] is breaking [glitch]</p>
+<p><b>Pictures:</b> hands.png appears when a line says hands.</p>
+<p><b>Sync:</b> with timed lyrics, tap "Tap as a line starts" the moment you hear a line begin.</p>
+</div></div>
 </details>
 </main>
 <video id="vid" playsinline loop preload="auto"></video>
@@ -178,8 +203,30 @@ let fx='Line art',mode='demo',img=null,playing=!matchMedia('(prefers-reduced-mot
 const art=document.createElement('canvas'),ax=art.getContext('2d');
 const fall=document.createElement('canvas');fall.width=360;fall.height=190;const fx2=fall.getContext('2d');
 let hud=true,idx=-1,shown='',typed=0,lines_=[],timed=false;
+const HUES={red:'#ff2a1f',orange:'#ff8a1f',amber:'#ffb224',gold:'#ffcf33',yellow:'#fff23a',lime:'#c6ff2e',green:'#4dff5c',teal:'#1fd6b0',cyan:'#2ee9ff',blue:'#3d8bff',indigo:'#6a5cff',purple:'#b04dff',magenta:'#ff3df0',pink:'#ff6fae',white:'#ffffff'};
+const ONE='(?:'+Object.keys(HUES).join('|')+'|#[0-9a-f]{6}|#[0-9a-f]{3})';
+const CUE=new RegExp('\\[(full|monitor|plain|rainbow|'+ONE+'(?:-'+ONE+')*)\\]','gi');
+// recolor the finished picture: one color, a left-to-right blend, or a moving rainbow
+function paintTint(tint){
+  if(tint==='plain')return;
+  const W=out.width,H=out.height;
+  let stops=tint.split('-').map(c=>HUES[c]||c);
+  if(tint==='rainbow'){const h=clock()*60;stops=[0,1,2,3,4,5,6].map(i=>`hsl(${(h+i*60)%360},100%,55%)`)}
+  let fill=stops[0];
+  if(stops.length>1){fill=ctx.createLinearGradient(0,0,W,0);stops.forEach((c,i)=>fill.addColorStop(i/(stops.length-1),c))}
+  ctx.globalCompositeOperation='color';ctx.fillStyle=fill;ctx.fillRect(0,0,W,H);ctx.globalCompositeOperation='source-over';
+}
+function glitchOut(){
+  const W=out.width,H=out.height;
+  for(let i=0;i<14;i++){const h=H*(.01+Math.random()*.07),y=Math.random()*(H-h);ctx.drawImage(out,0,y,W,h,(Math.random()-.5)*W*.14,y,W,h)}
+  ctx.globalCompositeOperation='lighter';
+  for(let i=0;i<4;i++){ctx.fillStyle=i%2?'rgba(255,0,80,.35)':'rgba(0,220,255,.35)';ctx.fillRect(0,Math.random()*H,W,H*.012)}
+  ctx.globalCompositeOperation='source-over';
+}
 function parse(){lines_=$('words').value.split('\n').map(l=>{const m=l.match(/^\s*\[(\d+):(\d\d(?:\.\d+)?)(?:\s*-\s*(\d+):(\d\d(?:\.\d+)?))?\]\s*(.*)$/);return m?{at:+m[1]*60+ +m[2],end:m[3]?+m[3]*60+ +m[4]:null,s:m[5]}:{at:null,s:l.trim()}}).filter(l=>l.s);
-  let view='monitor',tint='plain';lines_.forEach(l=>{l.s=l.s.replace(/\[(full|monitor|green|red|blue|plain)\]/gi,(x,c)=>{c=c.toLowerCase();if(c==='full'||c==='monitor')view=c;else tint=c;return''}).trim();l.view=view;l.tint=tint});timed=lines_.some(l=>l.at!==null);nextBtn();fillPick()}
+  let view='monitor',tint='plain';lines_.forEach(l=>{l.s=l.s.replace(CUE,(x,c)=>{c=c.toLowerCase();if(c==='full'||c==='monitor')view=c;else tint=c;return''}).trim();l.view=view;l.tint=tint;
+    // remember how many words come before each [glitch]
+    l.glitch=[];let out_='';l.s.split(/\[glitch\]/i).forEach((part,i)=>{if(i)l.glitch.push(out_.split(/\s+/).filter(Boolean).length);out_+=' '+part});l.s=out_.replace(/\s+/g,' ').trim()});timed=lines_.some(l=>l.at!==null);nextBtn();fillPick()}
 let loop=true,section=false;
 const stamp=v=>{const m=Math.floor(v/60);return m+':'+(v-m*60).toFixed(1).padStart(4,'0')};
 const secs=v=>{const a=String(v).trim().split(':').map(Number);return a.some(isNaN)?0:a.length>1?a[0]*60+a[1]:a[0]};
@@ -271,13 +318,31 @@ $('pics').onchange=e=>{for(const f of e.target.files){
   const i=new Image(),u=URL.createObjectURL(f);i.onload=()=>{addPic(f.name,i)};i.onerror=()=>say('Could not open '+f.name);i.src=u}e.target.value=''};
 const picFor=()=>{const l=lines_[lineIndex()];if(!l||!hud)return null;const w=l.s.toLowerCase().match(/[\p{L}\p{N}_'-]+/gu)||[];const stem=x=>x.replace(/(?:'s|s)$/,'');for(let i=w.length-1;i>=0;i--)for(const pic of pics)if(pic.word&&stem(pic.word)===stem(w[i]))return pic.data;return null};
 $('next').onclick=()=>{idx=(idx+1)%Math.max(1,lines_.length)};
-$('hud').onclick=()=>{if(recorder&&recorder.state==='recording')return;hud=!hud;$('hud').setAttribute('aria-pressed',hud);$('capBtn').hidden=hud};
+$('hud').onclick=()=>{if(recorder&&recorder.state==='recording')return;hud=!hud;$('hud').setAttribute('aria-pressed',hud);$('capBtn').hidden=hud;$('vis').hidden=!hud};
+let visual=true;
+$('vis').onclick=()=>{visual=!visual;$('vis').setAttribute('aria-pressed',visual)};
 let caption=false;
 $('capBtn').onclick=()=>{caption=!caption;$('capBtn').setAttribute('aria-pressed',caption)};
 const clock=()=>(mode==='video'||mode==='audio')?vid.currentTime:t;
+// the time the words follow: the song position, shifted by the Word timing slider
+function wordClock(){
+  let c=clock()+(+$('lead').value);
+  if(section){const a=secs($('from').value),b=secs($('to').value);if(b>a)c=Math.min(c,b-.001)}
+  return Math.max(0,c);
+}
+$('bars').oninput=()=>{const v=+$('bars').value;$('barsOut').textContent=v?v+'%':'off'};
+// one tap lines the words up: match the tap to the nearest line start
+$('tap').onclick=()=>{
+  if(!timed){say('Tap sync needs lyrics with times, such as an imported LRC file.');return}
+  const heard=clock()-.2,starts=lines_.filter(l=>l.at!==null).map(l=>l.at);
+  const near=starts.reduce((x,y)=>Math.abs(y-heard)<Math.abs(x-heard)?y:x);
+  if(Math.abs(near-heard)>5){say('No line starts within 5 seconds of that tap.');return}
+  $('lead').value=near-heard;$('lead').oninput();say('Words synced: '+$('leadOut').textContent+'.');
+};
+$('lead').oninput=()=>{const v=+$('lead').value;$('leadOut').textContent=v?Math.abs(v).toFixed(2)+' s '+(v>0?'earlier':'later'):'no shift'};
 function lineIndex(){
   if(!lines_.length)return -1;
-  let c=clock();
+  let c=wordClock();
   if(timed){
     if(loop&&!section){const total=Math.max(...lines_.map((l,i)=>l.at===null?0:range(i)[1]));c%=total}
     let n=-1;lines_.forEach((l,i)=>{if(l.at!==null&&l.at<=c)n=i});
@@ -288,6 +353,8 @@ function lineIndex(){
 }
 const glow=document.createElement('canvas');glow.width=320;glow.height=180;const gx_=glow.getContext('2d');
 let look='',cut=0;
+const shade=document.createElement('canvas');shade.width=1280;shade.height=720;
+{const g=shade.getContext('2d'),v=g.createRadialGradient(640,360,300,640,360,760);v.addColorStop(0,'transparent');v.addColorStop(1,'rgba(0,0,0,.75)');g.fillStyle=v;g.fillRect(0,0,1280,720);g.fillStyle='rgba(0,0,0,.28)';for(let y=0;y<720;y+=4)g.fillRect(0,y,1280,1)}
 let actx,an,freq,gain,dest,recorder,clip=null,clipExt='webm',url=null,downloads=null;
 if($('cols')&&innerWidth<600)$('cols').value=72;
 const say=s=>$('msg').textContent=s;
@@ -298,7 +365,7 @@ FX.forEach(n=>{const b=document.createElement('button');b.textContent=n;b.setAtt
 function audio(){
   if(!actx){
     const A=window.AudioContext||window.webkitAudioContext;if(!A)return;
-    actx=new A();an=actx.createAnalyser();an.fftSize=256;freq=new Uint8Array(an.frequencyBinCount);
+    actx=new A();an=actx.createAnalyser();an.fftSize=256;an.smoothingTimeConstant=.25;freq=new Uint8Array(an.frequencyBinCount);
     actx.createMediaElementSource(vid).connect(an);an.connect(actx.destination);
     if(actx.createMediaStreamDestination){dest=actx.createMediaStreamDestination();an.connect(dest)}
   }
@@ -344,6 +411,7 @@ function compose(recording,dt){
   if(!recording&&(out.width!==W||out.height!==H)){out.width=W;out.height=H}
   ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,out.width,out.height);
   if(!hud){fit(art,0,0,out.width,out.height);
+    const cue=lines_[lineIndex()];if(cue)paintTint(cue.tint);if(glitching())glitchOut();
     // videos, photos and the demo get the line as a caption; songs already draw the word in the picture
     const l=lines_[lineIndex()];if(!caption||mode==='audio'||!l||!l.s)return;
     const size=Math.max(14,Math.round(Math.min(out.width/18,out.height/10))),pad=size*.4,max=out.width-pad*4;
@@ -357,17 +425,19 @@ function compose(recording,dt){
   const box=(x,y,w,h,name)=>{ctx.strokeStyle=DIM;ctx.lineWidth=1;ctx.strokeRect(x+.5,y+.5,w,h);ctx.fillStyle='#050805';ctx.fillRect(x+10,y-8,name.length*9+12,16);txt(name,x+16,y-7,14,DIM)};
   ctx.textBaseline='top';ctx.fillStyle='#050805';ctx.fillRect(0,0,1280,720);
   const n=lineIndex(),cur=n<0?null:lines_[n],line=cur?cur.s:'',full=cur&&cur.view==='full',tint=cur?cur.tint:'plain';
-  if(line!==shown){shown=line;typed=0}if(playing)typed+=dt*26;
+  if(line!==shown){shown=line;typed=0}if(playing)typed+=dt*Math.max(160,line.length*16);
   const key=(full?'f':'m')+tint;if(key!==look){look=key;cut=.3}
   const part=line.slice(0,typed|0),cursor=(beat*2|0)%2?'':'\u2588';
   const finish=()=>{
-    if(tint!=='plain'){ctx.globalCompositeOperation='color';ctx.fillStyle={green:'#9dff5c',red:'#ff2a1f',blue:'#7fc4ff'}[tint];ctx.fillRect(0,0,1280,720)}
+    paintTint(tint);
     gx_.drawImage(out,0,0,320,180);ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.35+level*.3;ctx.drawImage(glow,0,0,1280,720);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
-    const v=ctx.createRadialGradient(640,360,300,640,360,760);v.addColorStop(0,'transparent');v.addColorStop(1,'rgba(0,0,0,.75)');ctx.fillStyle=v;ctx.fillRect(0,0,1280,720);
-    ctx.fillStyle='rgba(0,0,0,.28)';for(let y=0;y<720;y+=4)ctx.fillRect(0,y,1280,1);
+    ctx.drawImage(shade,0,0);
     if(cut>0){cut-=dt;for(let i=0;i<40;i++){const x=Math.random()*1200|0,y=Math.random()*680|0;ctx.drawImage(out,x,y,160,32,x+(Math.random()-.5)*200,y,160,32)}}
     if(level>.3)for(let i=0;i<3;i++){const y=Math.random()*700|0;ctx.drawImage(out,0,y,1280,12,(Math.random()-.5)*level*60,y,1280,12)}
+    if(glitching())glitchOut();
   };
+  // words only: no picture, meters or title
+  if(!visual){if(n>0)txt('  '+lines_[n-1].s,64,270,36,DIM,1150);txt('> '+part+cursor,64,340,60,'#f4ffe0',1150);finish();return}
   if(full){fit(art,40,24,1200,590);txt('> '+part+cursor,48,638,42,'#f4ffe0',1180);finish();return}
   txt($('title').value.toUpperCase(),24,18,24,ICE,460);
   const mm=String(time/60|0).padStart(2,'0'),ss=(time%60).toFixed(2).padStart(5,'0');
@@ -381,7 +451,7 @@ function compose(recording,dt){
   box(880,278,376,254,'SOUND HISTORY');
   const live=an&&(mode==='video'||mode==='audio');
   if(playing){fx2.drawImage(fall,-3,0);for(let i=0;i<38;i++){
-    const v=live?freq[i*2]/255:Math.max(0,hit*(1-i/38)+Math.random()*.2-.05);
+    const v=(live?freq[i*2]/255:Math.max(0,hit*(1-i/38)+Math.random()*.2-.05))*Math.min(1,$('react').value/60);
     fx2.fillStyle=`hsl(${100-v*65},95%,${v*65+3}%)`;fx2.fillRect(357,185-i*5,3,5)}}
   ctx.drawImage(fall,888,292,360,232);
   box(24,554,1232,142,'WORDS '+(n+1)+'/'+lines_.length);
@@ -392,21 +462,30 @@ function compose(recording,dt){
 
 // which word of the current line to draw big: the words take turns across the line's time
 let manualIdx=-1,manualAt=0;
-function wordNow(){
-  const i=lineIndex(),l=lines_[i];if(!l||!l.s)return'';
-  const words=l.s.split(/\s+/),n=words.length;let c=clock(),a,b;
+function timing(i){
+  const n=Math.max(1,lines_[i].s.split(/\s+/).filter(Boolean).length);let c=wordClock(),a,b;
   if(timed){[a,b]=range(i);if(loop&&!section)c%=Math.max(...lines_.map((x,j)=>x.at===null?0:range(j)[1]))}
   else if(loop){a=Math.floor(c/step())*step();b=a+step()}
   else{if(i!==manualIdx||c<manualAt){manualIdx=i;manualAt=c}a=manualAt;b=a+n*.5}
   // cap the pace so a long gap after a line does not drag its words out
-  const span=Math.max(.1,Math.min(b-a,n*.7));
+  return{c,a,b,n,span:Math.max(.1,Math.min(b-a,n*.7))};
+}
+function wordNow(){
+  const i=lineIndex(),l=lines_[i];if(!l||!l.s)return'';
+  const words=l.s.split(/\s+/),{c,a,n,span}=timing(i);
   return words[Math.max(0,Math.min(n-1,Math.floor((c-a)/span*n)))];
+}
+function glitching(){
+  const i=lineIndex(),l=lines_[i];if(!l||!l.glitch.length)return false;
+  const{c,a,b,n,span}=timing(i);
+  return l.glitch.some(k=>{const at=Math.max(a,Math.min(a+k/n*span,b-.35));return c>=at&&c<at+.35});
 }
 
 function frame(now){
   requestAnimationFrame(frame);
-  if(now-last<32)return;
+  if(now-last<30)return;
   const dt=Math.min((now-last)/1000,.1);last=now;if(playing)t+=dt;keepInSection();
+  if(mode==='image'&&img&&img.frames&&!section&&recorder&&recorder.state==='recording'&&t>=img.dur)recorder.stop();
   let lv=0;
   if(an&&playing&&(mode==='video'||mode==='audio')){an.getByteFrequencyData(freq);for(let i=0;i<24;i++)lv+=freq[i];lv/=24*255}
   else if(mode==='demo'&&playing)lv=Math.pow(Math.max(0,Math.sin(t*4)),6)*.7;
@@ -421,8 +500,8 @@ function frame(now){
     g.fillStyle='rgba(0,0,0,.55)';g.fillRect(0,0,320,240);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';
     g.font=`900 ${Math.min(110,440/Math.max(1,w.length))*(1+level*.25)}px sans-serif`;g.fillText(w,160,110);g.textAlign='start'};
   if(mode==='audio'&&hud)bigWord();
-  if(mode==='audio'&&freq){const g=dctx;g.globalAlpha=.85;
-    for(let i=0;i<48;i++){const h=freq[i]/255*200*(playing?1:0);g.fillStyle=`hsl(${i*7+t*40},90%,65%)`;g.fillRect(i*6.67,240-h,5,h)}g.globalAlpha=1}
+  if(mode==='audio'&&+$('bars').value&&freq){const g=dctx;g.globalAlpha=.85;
+    for(let i=0;i<48;i++){const h=freq[i]/255*240*(playing?1:0)*$('bars').value/100;g.fillStyle=`hsl(${i*7+t*40},90%,65%)`;g.fillRect(i*6.67,240-h,5,h)}g.globalAlpha=1}
   if(mode==='audio'&&!hud&&caption)bigWord();
 
   const wp=pics.includes(pinned)?pinned.data:picFor();if(wp)src=wp;
@@ -453,13 +532,14 @@ function frame(now){
   // draw the characters
   ax.fillStyle='#000';ax.fillRect(0,0,W,H);
   ax.font=`bold ${fs}px ui-monospace,Menlo,Consolas,monospace`;ax.textBaseline='top';
-  const lines=[];
+  const lines=[];let last_='';
+  const q=(v,s)=>Math.round(v/s)*s;
   for(let y=0;y<rows;y++){
     let line='',shift=0;
     if(fx==='Glitch'&&Math.random()<.02+level*.25)shift=(Math.random()-.5)*cw*14;
     for(let x=0;x<cols;x++){
       const i=y*cols+x,k=i*4,v=lum[i];let ch=pick(v),col;
-      if(fx==='Color')col=`rgb(${Math.min(255,d[k]*1.25+level*60)|0},${Math.min(255,d[k+1]*1.25+level*60)|0},${Math.min(255,d[k+2]*1.25+level*60)|0})`;
+      if(fx==='Color')col=`rgb(${q(Math.min(255,d[k]*1.25+level*60),32)},${q(Math.min(255,d[k+1]*1.25+level*60),32)},${q(Math.min(255,d[k+2]*1.25+level*60),32)})`;
       else if(fx==='Neon edges'||fx==='Line art'){
         const at=(a,b)=>lum[Math.max(0,Math.min(rows-1,b))*cols+Math.max(0,Math.min(cols-1,a))];
         const gx=at(x+1,y-1)+2*at(x+1,y)+at(x+1,y+1)-at(x-1,y-1)-2*at(x-1,y)-at(x-1,y+1);
@@ -467,29 +547,35 @@ function frame(now){
         if(Math.hypot(gx,gy)>150-level*80){
           const a=(Math.atan2(gy,gx)+Math.PI)%Math.PI;
           ch='|\\-/'[Math.round(a/(Math.PI/4))%4];
-          col=fx==='Line art'?'#f2ffd0':`hsl(${(a*115+t*60+180)%360|0},100%,65%)`;
-        }else col=fx==='Line art'?`rgb(${v*.75|0},${v*.9|0},${v*.55|0})`:`rgb(${d[k]*.45|0},${d[k+1]*.45|0},${d[k+2]*.55|0})`;
+          col=fx==='Line art'?'#f2ffd0':`hsl(${q((a*115+t*60+180)%360,20)},100%,65%)`;
+        }else col=fx==='Line art'?`rgb(${q(v*.75,12)},${q(v*.9,12)},${q(v*.55,12)})`:`rgb(${q(d[k]*.45,24)},${q(d[k+1]*.45,24)},${q(d[k+2]*.55,24)})`;
       }else if(fx==='Matrix rain'){
         const dist=drops[x]-y,tail=dist>=0&&dist<14?1-dist/14:0;
         if(tail>0&&v<50)ch='01<>+*'[(x*3+y+(t*8|0))%6];
-        col=tail>.92?'#e6ffe9':`rgb(0,${Math.min(255,v*.65+tail*190)|0},${40+tail*40|0})`;
-      }else if(fx==='Thermal')col=`hsl(${260-v/255*220-level*40|0},100%,${20+v/255*55|0}%)`;
-      else if(fx==='Amber CRT')col=`hsl(36,100%,${(12+v/255*55)*(y%2?.75:1)+level*15|0}%)`;
-      else col=`rgb(${d[k]},${d[k+1]},${d[k+2]})`;
+        col=tail>.92?'#e6ffe9':`rgb(0,${q(Math.min(255,v*.65+tail*190),16)},${q(40+tail*40,16)})`;
+      }else if(fx==='Thermal')col=`hsl(${q(260-v/255*220-level*40,10)},100%,${q(20+v/255*55,5)}%)`;
+      else if(fx==='Amber CRT')col=`hsl(36,100%,${q((12+v/255*55)*(y%2?.75:1)+level*15,4)}%)`;
+      else col=`rgb(${q(d[k],32)},${q(d[k+1],32)},${q(d[k+2],32)})`;
       line+=ch;
       if(ch===' ')continue;
       if(fx==='Glitch'){
         const o=cw*(.4+level*3);ax.globalCompositeOperation='lighter';
         ax.fillStyle=`rgb(${d[k]},0,0)`;ax.fillText(ch,x*cw+shift-o,y*fs);
         ax.fillStyle=`rgb(0,${d[k+1]},${d[k+2]})`;ax.fillText(ch,x*cw+shift+o,y*fs);
+        last_='';
         ax.globalCompositeOperation='source-over';
-      }else{ax.fillStyle=col;ax.fillText(ch,x*cw,y*fs)}
+      }else{if(col!==last_)ax.fillStyle=last_=col;ax.fillText(ch,x*cw,y*fs)}
     }
     lines.push(line);
   }
   text=lines.join('\n');
   compose(recording,dt);
   if(mode!=='demo'&&vid.duration&&document.activeElement!==$('seek'))$('seek').value=vid.currentTime/vid.duration*1000;
+  // position / length readout for videos and songs
+  const media=(mode==='video'||mode==='audio')&&isFinite(vid.duration);
+  $('tc').hidden=!media;
+  if(media){const f=v=>{const d=Math.floor(v*10);return Math.floor(d/600)+':'+(d%600/10).toFixed(1).padStart(4,'0')};
+    const s=f(vid.currentTime)+' / '+f(vid.duration);if($('tc').textContent!==s)$('tc').textContent=s}
 }
 requestAnimationFrame(frame);
 setPlaying(playing);
@@ -505,59 +591,101 @@ $('rec').onclick=()=>{
   const stream=out.captureStream(30);
   const media=mode==='video'||mode==='audio';
   if(media){audio();if(dest)dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));vid.currentTime=section?secs($('from').value):0;vid.loop=false}else t=section?secs($('from').value):0;
+  // long files get a lower bitrate so the finished clip stays under about 190 MB
+  const dur=media&&isFinite(vid.duration)?vid.duration:0;
+  const rate=dur?Math.max(4e5,Math.min(8e6,Math.floor(190*8e6/dur)-128000)):8e6;
   idx=-1;shown='';
   const type=['video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
   const parts=[];
-  try{recorder=new MediaRecorder(stream,{...(type&&{mimeType:type}),videoBitsPerSecond:8e6})}
+  try{recorder=new MediaRecorder(stream,{...(type&&{mimeType:type}),videoBitsPerSecond:rate,audioBitsPerSecond:128000})}
   catch(e){say('Recording is not supported in this browser.');return}
   clipExt=(type||recorder.mimeType).includes('mp4')?'mp4':'webm';
   recorder.ondataavailable=e=>e.data.size&&parts.push(e.data);
-  recorder.onstop=()=>{clip=new Blob(parts,{type:recorder.mimeType});vid.loop=true;
+  recorder.onstop=async()=>{wake?.release().catch(()=>{});wake=null;vid.loop=true;
+    const raw=new Blob(parts,{type:recorder.mimeType});clip=null;$('rec').disabled=true;say('Finishing the clip…');
+    const fixed=await withLength(raw,clipExt);clip=fixed||raw;$('rec').disabled=false;
     $('rec').textContent='Record clip';$('rec').classList.remove('on');
-    $('saveVid').hidden=!downloads;say(downloads?'Clip ready. Tap Save clip.':'Clip recorded, but saving files is not available in this view.')};
-  recorder.start(500);setPlaying(true);
+    $('saveVid').hidden=!downloads;say(downloads?(fixed?'Clip ready. Tap Save clip.':'Clip ready, but its length could not be written, so some players may show it as shorter. Tap Save clip.'):'Clip recorded, but saving files is not available in this view.')};
+  recorder.start(1000);setPlaying(true);
+  // keep the screen on while a long file records
+  navigator.wakeLock?.request('screen').then(w=>{if(recorder.state==='inactive')w.release();else wake=w}).catch(()=>{});
   $('rec').textContent='Stop recording';$('rec').classList.add('on');$('saveVid').hidden=true;
-  say(media?'Recording from the start. It stops when the file ends.':'Recording. Tap Stop when you are done.');
+  say(section?'Recording only the section. Turn off Play section to record the whole file.':media?'Recording the whole file. Keep this screen open; it stops when the file ends.':img&&img.frames?'Recording one full loop of the GIF.':'Recording. Tap Stop when you are done.');
 };
+let wake=null;
+// a hidden page stops drawing, so hold the recording until it is visible again
+document.addEventListener('visibilitychange',()=>{
+  if(!recorder||recorder.state==='inactive')return;
+  if(document.hidden){recorder.pause();if(mode==='video'||mode==='audio')vid.pause()}
+  else{recorder.resume();setPlaying(true);navigator.wakeLock?.request('screen').then(w=>wake=w).catch(()=>{})}
+});
+// recorders leave the total length out of the file, so rewrite it (no re-encoding)
+const MB='https://cdn.jsdelivr.net/npm/mediabunny@1.66.8/dist/bundles/mediabunny.min.mjs';
+async function withLength(blob,ext){
+  try{
+    const m=await import(MB),target=new m.BufferTarget();
+    const input=new m.Input({source:new m.BlobSource(blob),formats:m.ALL_FORMATS});
+    const output=new m.Output({format:ext==='mp4'?new m.Mp4OutputFormat({fastStart:'in-memory'}):new m.WebMOutputFormat(),target});
+    const c=await m.Conversion.init({input,output});
+    if(!c.isValid||c.discardedTracks.length)return null;
+    await c.execute();
+    return new Blob([target.buffer],{type:blob.type});
+  }catch(e){console.warn(e);return null}
+}
 vid.onended=()=>{if(recorder&&recorder.state==='recording')recorder.stop();setPlaying(false)};
 
 async function save(filename,data){
   try{await downloads.save({filename,data});say('Saved '+filename)}
-  catch(e){say(e.code==='declined'?'Save cancelled.':'Could not save here. Try opening the page in a web browser.')}
+  catch(e){say(e.code==='too_large'?'This clip is too big to save here. Open the page in a web browser and record it there.':e.code==='declined'?'Save cancelled.':'Could not save here. Try opening the page in a web browser.')}
 }
 $('saveVid').onclick=()=>clip&&save('ascii-clip.'+clipExt,clip);
 $('snap').onclick=()=>out.toBlob(b=>b&&save('ascii-frame.png',b),'image/png');
-(async()=>{
-  const sample=window.claude?await window.claude.use('sample'):null;if(!sample)return;$('maker').hidden=false;
-  const note=m=>$('genMsg').textContent=m;
-  $('desc').onkeydown=e=>{if(e.key==='Enter')$('gen').click()};
-  $('gen').onclick=async()=>{
-    const want=$('desc').value.trim();if(!want){note('Type what you want drawn first.');return}
-    $('gen').disabled=true;note('Drawing. This can take a little while.');
-    try{
-      const r=await sample(`Draw an original picture as one SVG for conversion into ASCII art.
-Description: ${JSON.stringify(want)}
-Rules: viewBox="0 0 400 300", solid black background rectangle, one large centered subject in white and light greys, bold shapes and thick strokes, clear internal detail, no text, no external references, no scripts.
-Do not draw known characters, mascots, logos, brands, existing artworks or real people. Do not draw sexual content, gore, self-harm or suicide. If the description needs any of those, reply with only the word NO.
-Otherwise reply with only the SVG.`);
-      const m=r.text.match(/<svg[\s\S]*<\/svg>/i);
-      if(!m){note(r.truncated?'That came out too long. Try a simpler description.':'I could not draw that one. Try an original subject, like an object, plant or animal.');return}
-      const doc=new DOMParser().parseFromString(m[0],'image/svg+xml'),svg=doc.documentElement;
-      if(doc.querySelector('parsererror'))throw new Error('bad svg');
-      svg.setAttribute('width','480');svg.setAttribute('height','360');
-      const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg));
-      await img.decode();
-      addPic(want,img);const pic=pics[pics.length-1];pic.word=(want.toLowerCase().match(/[\p{L}\p{N}'-]+/gu)||['art']).pop();pinned=pic;listFiles();
-      note('Done. It is showing now. Tap Stop showing under Loaded files to let it appear only on its word.');
-    }catch(e){note(e&&e.code==='not_granted'?'Permission to ask Claude was not given, so nothing was drawn.':e&&e.code==='rate_limited'?'You have hit a usage limit. Try again later.':'The drawing did not work. Try again or reword it.')}
-    finally{$('gen').disabled=false}
-  };
-})();
+const FIELDS=['cols','con','bri','react','bars','set','custom','bpm','lead'],TOGGLES=['hud','vis','capBtn','loop'];
+const STORE='asciiPresets';let presets={};
+try{presets=Object.assign({},JSON.parse(localStorage.getItem(STORE)||'{}'))}catch(e){}
+const pressed=id=>$(id).getAttribute('aria-pressed')==='true';
+function snapshot(){
+  const o={app:'ascii-vfx',fx};
+  FIELDS.forEach(id=>o[id]=$(id).value);TOGGLES.forEach(id=>o[id]=pressed(id));
+  if($('pwords').checked){o.title=$('title').value;o.words=$('words').value}
+  return o;
+}
+function apply(o){
+  if(recorder&&recorder.state!=='inactive'){say('Stop recording before loading a preset.');return false}
+  if(FX.includes(o.fx))[...$('fx').children].find(b=>b.textContent===o.fx)?.click();
+  FIELDS.forEach(id=>{if(typeof o[id]!=='string')return;const e=$(id),old=e.value;e.value=o[id];if(id==='set'&&e.selectedIndex<0)e.value=old});
+  TOGGLES.forEach(id=>{if(typeof o[id]==='boolean'&&o[id]!==pressed(id))$(id).click()});
+  if(typeof o.title==='string')$('title').value=o.title.slice(0,28);
+  if(typeof o.words==='string'){$('words').value=o.words;setSection(false)}
+  $('bars').oninput();$('lead').oninput();parse();idx=-1;shown='';return true;
+}
+function listPresets(sel){
+  const q=$('plist');q.textContent='';
+  const names=Object.keys(presets);
+  if(!names.length)q.add(new Option('None saved yet',''));
+  names.forEach(n=>q.add(new Option(n,n)));
+  if(sel)q.value=sel;
+}
+const keep=()=>{try{localStorage.setItem(STORE,JSON.stringify(presets));return true}catch(e){return false}};
+const presetName=()=>$('pname').value.trim()||'Preset '+(Object.keys(presets).length+1);
+$('psave').onclick=()=>{const n=presetName();presets[n]=snapshot();const ok=keep();listPresets(n);say(ok?'Saved preset "'+n+'".':'Preset kept until you close the page. Use Export file to keep it.')};
+$('pload').onclick=()=>{const n=$('plist').value;if(Object.hasOwn(presets,n)&&apply(presets[n])){$('pname').value=n;say('Loaded preset "'+n+'".')}};
+$('pdel').onclick=()=>{const n=$('plist').value;if(!Object.hasOwn(presets,n))return;delete presets[n];keep();listPresets();say('Deleted preset "'+n+'".')};
+$('pexp').onclick=()=>{const n=presetName();save(n.replace(/[^\p{L}\p{N} _-]/gu,'')+'.json',new Blob([JSON.stringify(snapshot())],{type:'application/json'}))};
+$('pimp').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    const o=JSON.parse(await f.text());if(o?.app!=='ascii-vfx')throw new Error('not a preset');
+    const n=f.name.replace(/\.json$/i,'').slice(0,40);if(!apply(o))return;
+    presets[n]=o;keep();listPresets(n);$('pname').value=n;say('Imported preset "'+n+'".');
+  }catch(err){say('That file is not a preset from this studio.')}
+};
+listPresets();
 (async()=>{
   // hosted pages block plain download links, so ask the viewer to save; a local copy of the file uses a link
   downloads=window.claude?await window.claude.use('downloads'):{save:async({filename,data})=>{const a=document.createElement('a'),u=URL.createObjectURL(data);a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}};
-  $('snap').hidden=!downloads;if(clip)$('saveVid').hidden=!downloads;
+  $('snap').hidden=$('pexp').hidden=!downloads;if(clip)$('saveVid').hidden=!downloads;
 })();
 </script>
-
-</body></html>
+</body>
+</html>
