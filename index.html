@@ -112,6 +112,9 @@ input[type=range],input[type=checkbox]{accent-color:var(--accent)}
   <label>Screen title<input type="text" id="title" value="NIGHT SIGNAL" maxlength="28"></label>
   <label>Song tempo (BPM)<input type="text" id="bpm" value="120" inputmode="decimal"></label>
   <label class="wide">Word timing: <span id="leadOut">no shift</span><input type="range" id="lead" min="-5" max="5" step="0.05" value="0"></label>
+  <label class="wide">Word timing in seconds (type a number)<input type="number" id="leadNum" min="-5" max="5" step="0.05" value="0"></label>
+  <label class="wide">Typed text timing: <span id="tleadOut">no shift</span><input type="range" id="tlead" min="-5" max="5" step="0.05" value="0"></label>
+  <label class="wide">Typed text timing in seconds (type a number)<input type="number" id="tleadNum" min="-5" max="5" step="0.05" value="0"></label>
   <div class="row wide"><button id="tap">Tap as a line starts</button></div>
   <p class="wide hint">If the words trail the singing, slide right to show them earlier. Slide left if they arrive too soon.</p>
   <div class="row wide"><label class="file">Import LRC lyrics<input type="file" id="lrc"></label></div>
@@ -124,15 +127,14 @@ type your own words here</textarea></label>
 </details>
 <details class="panel"><summary>Cue guide</summary>
 <div class="controls"><div class="wide hint">
-<p><b>Times:</b> [0:12] starts a line. [0:12-0:18] also ends it.</p>
-<p><b>Views:</b> [full] or [monitor].</p>
-<p><b>Colors:</b> red, orange, amber, gold, yellow, lime, green, teal, cyan, blue, indigo, purple, magenta, pink, white. Type one in brackets, like [cyan].</p>
-<p><b>Any color:</b> a hex code, like [#ff8800].</p>
-<p><b>Blends:</b> join colors with dashes, like [red-yellow] or [blue-purple-pink]. [rainbow] keeps moving.</p>
-<p><b>Back to normal:</b> [plain]. Colors and views last until you change them.</p>
-<p><b>Glitch:</b> type [glitch] after a word to glitch once when that word finishes. Example: the signal [glitch] is breaking [glitch]</p>
-<p><b>Pictures:</b> hands.png appears when a line says hands.</p>
-<p><b>Sync:</b> with timed lyrics, tap "Tap as a line starts" the moment you hear a line begin.</p>
+<p><b>Example</b><br><code>[0:12-0:15] [cyan] hello [glitch] world</code><br>Shows from 0:12 to 0:15 in cyan, and glitches after "hello".</p>
+<p><b>Times:</b> put them first. [0:12] starts a line; [0:12-0:15] also ends it. Words are spread evenly across a line, so they may not match the singer exactly. An end time tightens it.</p>
+<p><b>No times:</b> with Loop lyrics on, lines take turns every 8 beats (set by BPM). With it off, tap Next line.</p>
+<p><b>Colors:</b> [red] [orange] [amber] [gold] [yellow] [lime] [green] [teal] [cyan] [blue] [indigo] [purple] [magenta] [pink] [white], a hex code like [#ff8800], a blend like [red-yellow], or [rainbow].</p>
+<p><b>Views:</b> [full] makes the picture big, [monitor] brings the panels back (Monitor layout only).</p>
+<p><b>Lasting:</b> colors and views stay until changed. [plain] removes color.</p>
+<p><b>Timing:</b> positive numbers show words earlier, negative later. Typed text timing moves only the terminal text. Or tap "Tap as a line starts" (timed lyrics only).</p>
+<p><b>Word pictures:</b> hands.png shows when a line says "hands" (Monitor layout only).</p>
 </div></div>
 </details>
 </main>
@@ -326,7 +328,7 @@ $('capBtn').onclick=()=>{caption=!caption;$('capBtn').setAttribute('aria-pressed
 const clock=()=>(mode==='video'||mode==='audio')?vid.currentTime:t;
 // the time the words follow: the song position, shifted by the Word timing slider
 function wordClock(){
-  let c=clock()+(+$('lead').value);
+  let c=clock()+(+$('lead').value)+extra;
   if(section){const a=secs($('from').value),b=secs($('to').value);if(b>a)c=Math.min(c,b-.001)}
   return Math.max(0,c);
 }
@@ -339,7 +341,17 @@ $('tap').onclick=()=>{
   if(Math.abs(near-heard)>5){say('No line starts within 5 seconds of that tap.');return}
   $('lead').value=near-heard;$('lead').oninput();say('Words synced: '+$('leadOut').textContent+'.');
 };
-$('lead').oninput=()=>{const v=+$('lead').value;$('leadOut').textContent=v?Math.abs(v).toFixed(2)+' s '+(v>0?'earlier':'later'):'no shift'};
+// each timing slider has a number box beside it; positive is earlier, negative is later
+function timeControl(id){
+  const bar=$(id),num=$(id+'Num');
+  const label=()=>{const v=+bar.value;$(id+'Out').textContent=v?Math.abs(v).toFixed(2)+' s '+(v>0?'earlier':'later'):'no shift'};
+  bar.oninput=()=>{num.value=bar.value;label()};
+  num.oninput=()=>{if(num.value!==''&&isFinite(+num.value)){bar.value=num.value;label()}};
+  num.onchange=()=>{num.value=bar.value};
+}
+timeControl('lead');timeControl('tlead');
+// extra shift that applies only while working out the typed text
+let extra=0;
 function lineIndex(){
   if(!lines_.length)return -1;
   let c=wordClock();
@@ -425,9 +437,9 @@ function compose(recording,dt){
   const box=(x,y,w,h,name)=>{ctx.strokeStyle=DIM;ctx.lineWidth=1;ctx.strokeRect(x+.5,y+.5,w,h);ctx.fillStyle='#050805';ctx.fillRect(x+10,y-8,name.length*9+12,16);txt(name,x+16,y-7,14,DIM)};
   ctx.textBaseline='top';ctx.fillStyle='#050805';ctx.fillRect(0,0,1280,720);
   const n=lineIndex(),cur=n<0?null:lines_[n],line=cur?cur.s:'',full=cur&&cur.view==='full',tint=cur?cur.tint:'plain';
-  if(line!==shown){shown=line;typed=0}if(playing)typed+=dt*Math.max(160,line.length*16);
   const key=(full?'f':'m')+tint;if(key!==look){look=key;cut=.3}
-  const part=line.slice(0,typed|0),cursor=(beat*2|0)%2?'':'\u2588';
+  extra=+$('tlead').value;const tn=lineIndex(),said=tn<0?'':lines_[tn].s,part=said?typedText(tn):'';extra=0;
+  const cursor=(beat*2|0)%2?'':'\u2588';
   const finish=()=>{
     paintTint(tint);
     gx_.drawImage(out,0,0,320,180);ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.35+level*.3;ctx.drawImage(glow,0,0,1280,720);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
@@ -437,7 +449,7 @@ function compose(recording,dt){
     if(glitching())glitchOut();
   };
   // words only: no picture, meters or title
-  if(!visual){if(n>0)txt('  '+lines_[n-1].s,64,270,36,DIM,1150);txt('> '+part+cursor,64,340,60,'#f4ffe0',1150);finish();return}
+  if(!visual){if(tn>0)txt('  '+lines_[tn-1].s,64,270,36,DIM,1150);txt('> '+part+cursor,64,340,60,'#f4ffe0',1150);finish();return}
   if(full){fit(art,40,24,1200,590);txt('> '+part+cursor,48,638,42,'#f4ffe0',1180);finish();return}
   txt($('title').value.toUpperCase(),24,18,24,ICE,460);
   const mm=String(time/60|0).padStart(2,'0'),ss=(time%60).toFixed(2).padStart(5,'0');
@@ -454,21 +466,31 @@ function compose(recording,dt){
     const v=(live?freq[i*2]/255:Math.max(0,hit*(1-i/38)+Math.random()*.2-.05))*Math.min(1,$('react').value/60);
     fx2.fillStyle=`hsl(${100-v*65},95%,${v*65+3}%)`;fx2.fillRect(357,185-i*5,3,5)}}
   ctx.drawImage(fall,888,292,360,232);
-  box(24,554,1232,142,'WORDS '+(n+1)+'/'+lines_.length);
-  if(n>0)txt('  '+lines_[n-1].s,48,578,30,DIM,1180);
+  box(24,554,1232,142,'WORDS '+(tn+1)+'/'+lines_.length);
+  if(tn>0)txt('  '+lines_[tn-1].s,48,578,30,DIM,1180);
   txt('> '+part+cursor,48,626,46,'#f4ffe0',1180);
   finish();
 }
 
 // which word of the current line to draw big: the words take turns across the line's time
 let manualIdx=-1,manualAt=0;
+const beatLen=()=>60/Math.min(300,Math.max(40,parseFloat($('bpm').value)||120));
+// how much of the line has been typed: each word is typed during its own share of the time
+function typedText(i){
+  const words=lines_[i].s.split(/\s+/),{c,a,n,span}=timing(i);
+  if(!playing&&!timed&&!loop)return lines_[i].s;
+  const pos=Math.max(0,Math.min(n,(c-a)/span*n)),k=Math.floor(pos);
+  if(k>=n)return lines_[i].s;
+  const done=words.slice(0,k).join(' '),part=words[k].slice(0,Math.ceil(Math.min(1,(pos-k)/.8)*words[k].length));
+  return done&&part?done+' '+part:done||part;
+}
 function timing(i){
   const n=Math.max(1,lines_[i].s.split(/\s+/).filter(Boolean).length);let c=wordClock(),a,b;
   if(timed){[a,b]=range(i);if(loop&&!section)c%=Math.max(...lines_.map((x,j)=>x.at===null?0:range(j)[1]))}
   else if(loop){a=Math.floor(c/step())*step();b=a+step()}
-  else{if(i!==manualIdx||c<manualAt){manualIdx=i;manualAt=c}a=manualAt;b=a+n*.5}
-  // cap the pace so a long gap after a line does not drag its words out
-  return{c,a,b,n,span:Math.max(.1,Math.min(b-a,n*.7))};
+  else{if(i!==manualIdx||c-extra<manualAt){manualIdx=i;manualAt=c-extra}a=manualAt;b=a+n*beatLen()}
+  // follow the line's time, but at most two beats a word so a long gap does not drag
+  return{c,a,b,n,span:Math.max(.1,Math.min((b-a)*.92,n*2*beatLen()))};
 }
 function wordNow(){
   const i=lineIndex(),l=lines_[i];if(!l||!l.s)return'';
@@ -640,7 +662,7 @@ async function save(filename,data){
 }
 $('saveVid').onclick=()=>clip&&save('ascii-clip.'+clipExt,clip);
 $('snap').onclick=()=>out.toBlob(b=>b&&save('ascii-frame.png',b),'image/png');
-const FIELDS=['cols','con','bri','react','bars','set','custom','bpm','lead'],TOGGLES=['hud','vis','capBtn','loop'];
+const FIELDS=['cols','con','bri','react','bars','set','custom','bpm','lead','tlead'],TOGGLES=['hud','vis','capBtn','loop'];
 const STORE='asciiPresets';let presets={};
 try{presets=Object.assign({},JSON.parse(localStorage.getItem(STORE)||'{}'))}catch(e){}
 const pressed=id=>$(id).getAttribute('aria-pressed')==='true';
@@ -657,7 +679,7 @@ function apply(o){
   TOGGLES.forEach(id=>{if(typeof o[id]==='boolean'&&o[id]!==pressed(id))$(id).click()});
   if(typeof o.title==='string')$('title').value=o.title.slice(0,28);
   if(typeof o.words==='string'){$('words').value=o.words;setSection(false)}
-  $('bars').oninput();$('lead').oninput();parse();idx=-1;shown='';return true;
+  $('bars').oninput();$('lead').oninput();$('tlead').oninput();parse();idx=-1;shown='';return true;
 }
 function listPresets(sel){
   const q=$('plist');q.textContent='';
