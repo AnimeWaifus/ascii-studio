@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>body{margin:0}[hidden]{display:none!important}</style>
 <title>ASCII VFX Studio</title>
-<meta name="claude:search" content="ASCII VFX Studio turns a video, GIF, photo or song into animated ASCII art. Pick an effect, add lyrics and word pictures, then record a clip or copy a frame as text. Retro green terminal look; an ASCII art converter and lyric video maker.">
+<meta name="description" content="Turn video, GIFs, photos and songs into animated ASCII art with lyrics.">
 <style>
 /* layout: screen on top, transport under it, effect chips, then sliders */
 :root{--bg:#050805;--panel:#0a100a;--line:#2f4d22;--fg:#d8ffb0;--dim:#86ab62;--accent:#ffb224;--hot:#ff5036;--mono:ui-monospace,'Cascadia Mono','Roboto Mono',Menlo,Consolas,monospace;color-scheme:dark}
@@ -581,7 +581,7 @@ requestAnimationFrame(frame);
 setPlaying(playing);
 
 $('copy').onclick=()=>{
-  const fail=()=>say('Copying is blocked in this view. Try opening the page in a browser.');
+  const fail=()=>say('Your browser blocked copying. Use the https:// address of the page.');
   navigator.clipboard?navigator.clipboard.writeText(text).then(()=>say('Frame copied. Paste it somewhere with a monospace font.'),fail):fail();
 };
 
@@ -635,8 +635,8 @@ async function withLength(blob,ext){
 vid.onended=()=>{if(recorder&&recorder.state==='recording')recorder.stop();setPlaying(false)};
 
 async function save(filename,data){
-  try{await downloads.save({filename,data});say('Saved '+filename)}
-  catch(e){say(e.code==='too_large'?'This clip is too big to save here. Open the page in a web browser and record it there.':e.code==='declined'?'Save cancelled.':'Could not save here. Try opening the page in a web browser.')}
+  try{await downloads.save({filename,data});say('Downloading '+filename)}
+  catch(e){say('Could not save the file in this browser.')}
 }
 $('saveVid').onclick=()=>clip&&save('ascii-clip.'+clipExt,clip);
 $('snap').onclick=()=>out.toBlob(b=>b&&save('ascii-frame.png',b),'image/png');
@@ -682,8 +682,7 @@ $('pimp').onchange=async e=>{
 };
 listPresets();
 (async()=>{
-  // hosted pages block plain download links, so ask the viewer to save; a local copy of the file uses a link
-  downloads=window.claude?await window.claude.use('downloads'):{save:async({filename,data})=>{const a=document.createElement('a'),u=URL.createObjectURL(data);a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}};
+  downloads={save:async({filename,data})=>{const a=document.createElement('a'),u=URL.createObjectURL(data);a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}};
   $('snap').hidden=$('pexp').hidden=!downloads;if(clip)$('saveVid').hidden=!downloads;
 })();
 </script>
